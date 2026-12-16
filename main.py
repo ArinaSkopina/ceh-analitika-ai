@@ -22,16 +22,9 @@ st.set_page_config(
 st.markdown("""
 <style>
 
+/* Основная область автоматически использует выбранную тему Streamlit */
 .stApp {
-    background-color: #F1F2FF;
-}
-
-[data-testid="stSidebar"] {
-    background-color: #202D50;
-}
-
-[data-testid="stSidebar"] * {
-    color: white;
+    background-color: var(--background-color);
 }
 
 header[data-testid="stHeader"] {
@@ -43,15 +36,26 @@ header[data-testid="stHeader"] {
     padding-bottom: 2rem;
 }
 
-h1, h2, h3 {
-    color: #202D50;
+/* Боковая панель остаётся фирменной тёмно-синей в обеих темах */
+[data-testid="stSidebar"] {
+    background-color: #202D50;
 }
 
+[data-testid="stSidebar"] * {
+    color: #FFFFFF;
+}
+
+h1, h2, h3, h4 {
+    color: var(--text-color);
+}
+
+/* Карточки показателей */
 .metric-card {
-    background: white;
+    background: var(--secondary-background-color);
+    color: var(--text-color);
     padding: 18px 14px;
     border-radius: 14px;
-    border: 1px solid #DDE1F5;
+    border: 1px solid rgba(128, 128, 128, 0.25);
     box-shadow: 0 3px 10px rgba(40, 50, 100, 0.05);
     min-height: 110px;
     box-sizing: border-box;
@@ -59,42 +63,45 @@ h1, h2, h3 {
 }
 
 .metric-title {
-    color: #78839B;
+    color: var(--text-color);
+    opacity: 0.68;
     font-size: 13px;
 }
 
 .metric-value {
-    color: #202D50;
+    color: var(--text-color);
     font-size: 18px;
     font-weight: bold;
     white-space: nowrap;
     margin-top: 14px;
 }
 
+/* Карточки выводов и рекомендаций */
 .recommendation-card {
-    background: white;
+    background: var(--secondary-background-color);
     padding: 20px;
     border-radius: 14px;
-    border: 1px solid #DDE1F5;
+    border: 1px solid rgba(128, 128, 128, 0.25);
     box-shadow: 0 3px 10px rgba(40, 50, 100, 0.05);
-    color: #202D50;
+    color: var(--text-color);
     min-height: 220px;
 }
 
 .recommendation-card h4 {
-    color: #202D50;
+    color: var(--text-color);
     margin-top: 0;
 }
 
 .recommendation-card p {
-    color: #4F5B75;
+    color: var(--text-color);
+    opacity: 0.82;
     font-size: 14px;
     line-height: 1.5;
 }
 
 /* Заголовок чата */
 .chat-title {
-    color: #202D50;
+    color: var(--text-color);
     font-size: 25px;
     font-weight: 700;
     margin-bottom: 22px;
@@ -102,7 +109,8 @@ h1, h2, h3 {
 
 /* Подписи сообщений */
 .chat-label {
-    color: #78839B;
+    color: var(--text-color);
+    opacity: 0.68;
     font-size: 12px;
     font-weight: 600;
     margin: 12px 0 5px 3px;
@@ -110,8 +118,8 @@ h1, h2, h3 {
 
 /* Сообщение пользователя */
 .user-bubble {
-    background: #E5E4FF;
-    color: #202D50;
+    background: color-mix(in srgb, var(--primary-color) 16%, var(--background-color));
+    color: var(--text-color);
     padding: 13px 15px;
     border-radius: 14px 14px 3px 14px;
     margin-bottom: 12px;
@@ -121,27 +129,27 @@ h1, h2, h3 {
 
 /* Ответ ассистента */
 .assistant-bubble {
-    background: #FFFFFF;
-    color: #35415C;
+    background: var(--secondary-background-color);
+    color: var(--text-color);
     padding: 14px 15px;
-    border: 1px solid #DDE1F5;
+    border: 1px solid rgba(128, 128, 128, 0.25);
     border-radius: 14px 14px 14px 3px;
     margin-bottom: 14px;
     font-size: 14px;
     line-height: 1.6;
 }
 
-/* Поле ввода */
+/* Форма ввода */
 div[data-testid="stForm"] {
-    background: #FFFFFF;
+    background: var(--secondary-background-color);
     padding: 12px;
-    border: 1px solid #DDE1F5;
+    border: 1px solid rgba(128, 128, 128, 0.25);
     border-radius: 14px;
 }
 
 /* Кнопка отправки */
 div[data-testid="stFormSubmitButton"] button {
-    background: #7163E8;
+    background: var(--primary-color);
     color: white;
     border: none;
     border-radius: 9px;
@@ -149,14 +157,13 @@ div[data-testid="stFormSubmitButton"] button {
 }
 
 div[data-testid="stFormSubmitButton"] button:hover {
-    background: #5D50D0;
+    filter: brightness(0.92);
     color: white;
 }
 
-/* Поле текста */
+/* Поле текста использует цвета активной темы Streamlit */
 div[data-testid="stTextInput"] input {
     border-radius: 9px;
-    border-color: #DDE1F5;
 }
 
 </style>
@@ -302,16 +309,13 @@ with chart1:
     ))
 
     fig.update_layout(
-        paper_bgcolor="white",
-        plot_bgcolor="white",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         height=320,
         margin=dict(l=20, r=15, t=15, b=15),
         legend=dict(
             orientation="h",
             y=-0.25
-        ),
-        font=dict(
-            color="#45516A"
         ),
         yaxis_title="Количество, шт."
     )
@@ -320,7 +324,8 @@ with chart1:
 
     st.plotly_chart(
         fig,
-        use_container_width=True
+        use_container_width=True,
+        theme="streamlit"
     )
 
 
@@ -342,14 +347,11 @@ with chart2:
     ))
 
     fig2.update_layout(
-        paper_bgcolor="white",
-        plot_bgcolor="white",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         height=320,
         margin=dict(l=15, r=15, t=25, b=15),
         showlegend=False,
-        font=dict(
-            color="#45516A"
-        ),
         yaxis_title="Брак, %"
     )
 
@@ -357,7 +359,8 @@ with chart2:
 
     st.plotly_chart(
         fig2,
-        use_container_width=True
+        use_container_width=True,
+        theme="streamlit"
     )
 
 

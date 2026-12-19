@@ -1,11 +1,14 @@
 import html
-import os
 
 import pandas as pd
 import plotly.graph_objects as go
 import requests
 import streamlit as st
 
+
+# ------------------------------
+# Настройки страницы
+# ------------------------------
 st.set_page_config(
     page_title="ЦехАналитика AI",
     page_icon="🏭",
@@ -13,14 +16,18 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Backend settings: configure these in Streamlit Cloud -> App settings -> Secrets.
 DEFAULT_API_URL = "https://undaunted-fidgety-stature.ngrok-free.dev"
 
 
 def get_backend_settings():
-    api_url = st.secrets.get("BACKEND_URL", DEFAULT_API_URL).rstrip("/")
-    username = st.secrets.get("BACKEND_USERNAME", "hackgirls")
-    password = st.secrets.get("BACKEND_PASSWORD", "")
+    """Читает параметры Backend из Streamlit Secrets."""
+    try:
+        secrets = st.secrets
+        api_url = secrets.get("BACKEND_URL", DEFAULT_API_URL).rstrip("/")
+        username = secrets.get("BACKEND_USERNAME", "hackgirls")
+        password = secrets.get("BACKEND_PASSWORD", "")
+    except (FileNotFoundError, RuntimeError):
+        api_url, username, password = DEFAULT_API_URL, "hackgirls", ""
     return api_url, username, password
 
 
@@ -29,7 +36,8 @@ def fetch_endpoint(api_url, username, password, endpoint):
     response = requests.get(
         f"{api_url}{endpoint}",
         auth=(username, password) if password else None,
-        timeout=20,
+        headers={"ngrok-skip-browser-warning": "true"},
+        timeout=30,
     )
     response.raise_for_status()
     return response.json()
@@ -37,7 +45,6 @@ def fetch_endpoint(api_url, username, password, endpoint):
 
 def load_api_data():
     api_url, username, password = get_backend_settings()
-    result = {}
     endpoints = {
         "production": "/analytics/production",
         "defects": "/analytics/defects",
@@ -45,7 +52,7 @@ def load_api_data():
         "factory": "/factory/summary",
         "quality": "/data-quality/issues",
     }
-    errors = {}
+    result, errors = {}, {}
     for key, endpoint in endpoints.items():
         try:
             result[key] = fetch_endpoint(api_url, username, password, endpoint)
@@ -56,25 +63,60 @@ def load_api_data():
     return result, errors
 
 
-st.markdown("""
-<style>
-.stApp { background-color: var(--background-color); }
-header[data-testid="stHeader"] { background: transparent; }
-.block-container { padding-top: 2rem; padding-bottom: 2rem; }
-[data-testid="stSidebar"] { background-color: var(--background-color); }
-[data-testid="stSidebar"] * { color: var(--text-color); }
-h1, h2, h3, h4 { color: var(--text-color); }
-.metric-card {
-    background: var(--secondary-background-color); color: var(--text-color);
-    padding: 18px 14px; border-radius: 14px;
-    border: 1px solid rgba(128,128,128,.25); min-height: 110px;
-    box-sizing: border-box; overflow: hidden;
-}
-.metric-title { color: var(--text-color); opacity: .68; font-size: 13px; }
-.metric-value { color: var(--text-color); font-size: 21px; font-weight: bold; margin-top: 14px; }
-</style>
-""", unsafe_allow_html=True)
+# ------------------------------
+# Стили: сохраняем фирменный вид исходного Frontend
+# ------------------------------
+st.markdown(
+    """
+    <style>
+    .stApp { background-color: var(--background-color); }
+    header[data-testid="stHeader"] { background: transparent; }
+    .block-container { padding-top: 2rem; padding-bottom: 2rem; }
+    [data-testid="stSidebar"] { background-color: var(--secondary-background-color); }
+    [data-testid="stSidebar"] * { color: var(--text-color); }
+    h1, h2, h3, h4 { color: var(--text-color); }
+    .metric-card {
+        background: var(--secondary-background-color);
+        color: var(--text-color);
+        padding: 18px 14px;
+        border-radius: 14px;
+        border: 1px solid rgba(128, 128, 128, 0.25);
+        box-shadow: 0 3px 10px rgba(40, 50, 100, 0.05);
+        min-height: 110px;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+    .metric-title { color: var(--text-color); opacity: .68; font-size: 13px; }
+    .metric-value { color: var(--text-color); font-size: 20px; font-weight: bold; margin-top: 14px; }
+    .recommendation-card {
+        background: var(--secondary-background-color);
+        padding: 20px;
+        border-radius: 14px;
+        border: 1px solid rgba(128, 128, 128, 0.25);
+        color: var(--text-color);
+        min-height: 150px;
+    }
+    .chat-title { color: var(--text-color); font-size: 25px; font-weight: 700; margin-bottom: 18px; }
+    div[data-testid="stForm"] {
+        background: var(--secondary-background-color);
+        padding: 12px;
+        border: 1px solid rgba(128, 128, 128, 0.25);
+        border-radius: 14px;
+    }
+    div[data-testid="stFormSubmitButton"] button {
+        background: var(--primary-color); color: white; border: none;
+        border-radius: 9px; min-height: 42px;
+    }
+    div[data-testid="stTextInput"] input { border-radius: 9px; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
+
+# ------------------------------
+# Боковое меню
+# ------------------------------
 with st.sidebar:
     st.title("ЦехАналитика AI")
     st.caption("BI-ассистент")
@@ -88,6 +130,10 @@ with st.sidebar:
         fetch_endpoint.clear()
         st.rerun()
 
+
+# ------------------------------
+# Загрузка данных
+# ------------------------------
 st.title("Аналитика производственного цеха")
 st.caption("Данные поступают из FastAPI Backend. Демонстрационные наборы помечены отдельно.")
 st.divider()
@@ -99,12 +145,16 @@ if api_errors:
     st.error("Не удалось получить часть данных из Backend.")
     for key, message in api_errors.items():
         st.caption(f"{key}: {message}")
-    st.info("Проверьте, что FastAPI и ngrok запущены, а BACKEND_URL и учётные данные заданы в Secrets Streamlit.")
+    st.info("Проверьте, что FastAPI и ngrok запущены, а BACKEND_URL и учётные данные заданы в Streamlit Secrets.")
 
 production_data = api_data.get("production")
 defect_data = api_data.get("defects")
 equipment_data = api_data.get("equipment")
 
+
+# ------------------------------
+# Карточки, графики, таблица и выводы из Backend
+# ------------------------------
 if production_data:
     shifts = production_data.get("shifts", [])
     total_fact = production_data.get("total_actual_tons")
@@ -116,7 +166,12 @@ if production_data:
         ("Фактический выпуск", f"{total_fact:g} т" if total_fact is not None else "Нет данных"),
         ("План выпуска", f"{total_plan:g} т" if total_plan is not None else "Нет данных"),
         ("Выполнение плана", f"{completion:g}%" if completion is not None else "Нет данных"),
-        ("Простой", "Не подтверждён" if equipment_data and equipment_data.get("downtime_percent") is None else "См. данные оборудования"),
+        (
+            "Простой",
+            "Не подтверждён"
+            if equipment_data and equipment_data.get("downtime_percent") is None
+            else "См. данные оборудования",
+        ),
     ]
     cols = st.columns(4, gap="medium")
     for col, (name, value) in zip(cols, metrics):
@@ -126,6 +181,7 @@ if production_data:
                 f'<div class="metric-value">{html.escape(value)}</div></div>',
                 unsafe_allow_html=True,
             )
+
     if synthetic:
         st.caption("Исторические данные производства синтетические и используются для демонстрации.")
     st.write("")
@@ -135,33 +191,63 @@ if production_data:
         st.markdown("### Выпуск по сменам")
         if shifts:
             frame = pd.DataFrame(shifts)
-            x = [f"Смена {row['shift']}" for row in shifts]
+            x_values = [f"Смена {row['shift']}" for row in shifts]
             fig = go.Figure()
-            fig.add_trace(go.Scatter(x=x, y=frame["plan_tons"], name="План", mode="lines+markers",
-                                     line=dict(color="#AAB1D0", dash="dash")))
-            fig.add_trace(go.Scatter(x=x, y=frame["actual_tons"], name="Факт", mode="lines+markers",
-                                     line=dict(color="#6659E8", width=3), fill="tozeroy",
-                                     fillcolor="rgba(102,89,232,0.10)"))
-            fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                              height=320, margin=dict(l=20,r=15,t=15,b=15),
-                              legend=dict(orientation="h", y=-0.25), yaxis_title="Тонны")
+            fig.add_trace(
+                go.Scatter(
+                    x=x_values,
+                    y=frame["plan_tons"],
+                    name="План",
+                    mode="lines+markers",
+                    line=dict(color="#AAB1D0", dash="dash"),
+                )
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=x_values,
+                    y=frame["actual_tons"],
+                    name="Факт",
+                    mode="lines+markers",
+                    line=dict(color="#6659E8", width=3),
+                    fill="tozeroy",
+                    fillcolor="rgba(102,89,232,0.10)",
+                )
+            )
+            fig.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=320,
+                margin=dict(l=20, r=15, t=15, b=15),
+                legend=dict(orientation="h", y=-0.25),
+                yaxis_title="Тонны",
+            )
             fig.update_xaxes(showgrid=False)
             st.plotly_chart(fig, use_container_width=True, theme="streamlit")
         else:
             st.info("Backend не вернул данные по сменам.")
+
     with right:
         st.markdown("### Структура дефектов")
         if defect_data and defect_data.get("defects"):
             defect_rows = defect_data["defects"]
             df_defects = pd.DataFrame(defect_rows)
-            fig2 = go.Figure(go.Bar(
-                x=df_defects["name"], y=df_defects["count"],
-                marker_color=["#8CA9F5", "#7163E8", "#A9B8F5", "#8FA3D8"],
-                text=df_defects["count"], textposition="outside",
-            ))
-            fig2.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                               height=320, margin=dict(l=15,r=15,t=25,b=15),
-                               showlegend=False, yaxis_title=f"Количество ({defect_data.get('unit','ед.')})")
+            fig2 = go.Figure(
+                go.Bar(
+                    x=df_defects["name"],
+                    y=df_defects["count"],
+                    marker_color=["#8CA9F5", "#7163E8", "#A9B8F5", "#8FA3D8"],
+                    text=df_defects["count"],
+                    textposition="outside",
+                )
+            )
+            fig2.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=320,
+                margin=dict(l=15, r=15, t=25, b=15),
+                showlegend=False,
+                yaxis_title=f"Количество ({defect_data.get('unit', 'ед.')})",
+            )
             fig2.update_xaxes(showgrid=False)
             st.plotly_chart(fig2, use_container_width=True, theme="streamlit")
             if defect_data.get("data_type") == "synthetic":
@@ -172,17 +258,23 @@ if production_data:
     st.divider()
     st.markdown("### Смены по производственным показателям")
     if shifts:
-        table = pd.DataFrame([{
-            "Смена": row["shift"],
-            "План, т": row["plan_tons"],
-            "Факт, т": row["actual_tons"],
-            "Выполнение, %": row["completion_percent"],
-            "Отклонение, т": row["deviation_tons"],
-            "Брак, %": row.get("defect_percent"),
-            "КИС, %": row.get("kis_percent"),
-            "Тип данных": row.get("data_type", production_data.get("data_type", "не указан")),
-        } for row in shifts])
+        table = pd.DataFrame(
+            [
+                {
+                    "Смена": row["shift"],
+                    "План, т": row["plan_tons"],
+                    "Факт, т": row["actual_tons"],
+                    "Выполнение, %": row["completion_percent"],
+                    "Отклонение, т": row["deviation_tons"],
+                    "Брак, %": row.get("defect_percent"),
+                    "КИС, %": row.get("kis_percent"),
+                    "Тип данных": row.get("data_type", production_data.get("data_type", "не указан")),
+                }
+                for row in shifts
+            ]
+        )
         st.dataframe(table, use_container_width=True, hide_index=True)
+
     st.markdown("### Выводы и рекомендации")
     if shifts:
         worst = min(shifts, key=lambda row: row["completion_percent"])
@@ -194,6 +286,10 @@ if production_data:
 else:
     st.warning("Нет данных аналитики производства. Дашборд появится после восстановления связи с Backend.")
 
+
+# ------------------------------
+# Оборудование и качество исходных данных
+# ------------------------------
 if equipment_data:
     with st.expander("Состояние данных об оборудовании"):
         st.write(f"Доступное время в сутки: {equipment_data.get('available_hours_per_day', 'не указано')} ч")
@@ -202,26 +298,81 @@ if equipment_data:
         st.caption("Простой не рассчитывается как нулевой, поскольку исходное значение не подтверждено.")
 
 quality_data = api_data.get("quality")
-
 if quality_data:
     with st.expander("Замечания к качеству исходных данных"):
         issues = quality_data.get("issues", []) if isinstance(quality_data, dict) else quality_data
-
         if isinstance(issues, list):
             for issue in issues:
                 if isinstance(issue, dict):
                     severity = issue.get("severity", "info")
                     field = issue.get("field", "")
                     description = issue.get("description", str(issue))
-
                     st.write(f"**[{severity.upper()}]** {description}")
                     if field:
                         st.caption(f"Поле: `{field}`")
                 else:
                     st.write(f"• {issue}")
 
+
+# ------------------------------
+# Чат: сохраняем интерфейс, не подменяем LLM демо-ответами
+# ------------------------------
 st.divider()
-st.markdown('<div style="font-size:25px;font-weight:700;margin-bottom:16px;">Чат с ассистентом</div>',
-            unsafe_allow_html=True)
-st.info("Интеграция LLM-чата выполняется отдельно с LLM-разработчиком. Сейчас чат не отправляет вопросы в модель и не имитирует ответы.")
-st.caption("После согласования контракта LLM ↔ Backend сюда будет добавлен реальный вызов ассистента.")
+st.markdown('<div class="chat-title">Чат с ассистентом</div>', unsafe_allow_html=True)
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+chat_history = st.container(height=300, border=True)
+with chat_history:
+    if not st.session_state.messages:
+        st.markdown(
+            "Здравствуйте! Я помогу проанализировать производственные показатели цеха. "
+            "Интерфейс чата готов, подключение языковой модели выполняется отдельно."
+        )
+    else:
+        for message in st.session_state.messages:
+            with st.chat_message(message["role"]):
+                st.write(message["content"])
+
+
+def record_question(question):
+    st.session_state.messages.append({"role": "user", "content": question})
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": (
+                "Вопрос принят, но языковая модель пока не подключена. "
+                "Сейчас дашборд уже получает производственные данные из Backend; "
+                "для ответа на вопросы нужен отдельный endpoint ассистента."
+            ),
+        }
+    )
+
+
+with st.form("chat_form", clear_on_submit=True):
+    question = st.text_input(
+        "Ваш вопрос",
+        placeholder="Введите вопрос о производстве...",
+        label_visibility="collapsed",
+    )
+    send = st.form_submit_button("Отправить", use_container_width=True)
+
+if send and question.strip():
+    record_question(question.strip())
+    st.rerun()
+
+st.write("")
+st.markdown("**Попробуйте спросить:**")
+quick_questions = [
+    "Покажи смену с наибольшим отставанием",
+    "Выведи топ-3 станка по браку",
+    "Сравни с прошлой неделей",
+    "Покажи простои дольше 30 минут",
+]
+quick_cols = st.columns(4, gap="small")
+for index, quick_question in enumerate(quick_questions):
+    with quick_cols[index]:
+        if st.button(quick_question, key=f"quick_question_{index}", use_container_width=True):
+            record_question(quick_question)
+            st.rerun()

@@ -119,10 +119,25 @@ st.markdown(
         border: 1px solid rgba(128, 128, 128, 0.25);
         border-radius: 14px;
     }
-    div[data-testid="stFormSubmitButton"] button {
-        background: var(--primary-color); color: white; border: none;
-        border-radius: 9px; min-height: 42px;
-    }
+    
+div[data-testid="stFormSubmitButton"] button {
+    background-color: #6758E8 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #6758E8 !important;
+    border-radius: 9px !important;
+    min-height: 42px !important;
+    font-weight: 600 !important;
+    transition: all 0.2s ease;
+}
+
+div[data-testid="stFormSubmitButton"] button p {
+    color: #FFFFFF !important;
+}
+
+div[data-testid="stFormSubmitButton"] button:hover {
+    background-color: #5142D0 !important;
+    border-color: #5142D0 !important;
+}
     div[data-testid="stTextInput"] input { border-radius: 9px; }
     </style>
     """,

@@ -306,19 +306,36 @@ if equipment_data:
 
 quality_data = api_data.get("quality")
 if quality_data:
-    with st.expander("Замечания к качеству исходных данных"):
+    with st.expander("Качество исходных данных"):
         issues = quality_data.get("issues", []) if isinstance(quality_data, dict) else quality_data
         if isinstance(issues, list):
+            warnings = []
+            info_items = []
             for issue in issues:
                 if isinstance(issue, dict):
-                    severity = issue.get("severity", "info")
-                    field = issue.get("field", "")
+                    severity = str(issue.get("severity", "info")).lower()
                     description = issue.get("description", str(issue))
-                    st.write(f"**[{severity.upper()}]** {description}")
-                    if field:
-                        st.caption(f"Поле: `{field}`")
+                    if severity == "warning":
+                        warnings.append(description)
+                    else:
+                        info_items.append(description)
                 else:
-                    st.write(f"• {issue}")
+                    info_items.append(str(issue))
+
+            if warnings:
+                st.markdown("**Требует уточнения**")
+                for description in warnings:
+                    st.warning(description, icon="⚠️")
+
+            if info_items:
+                st.markdown("**Ограничения исходных данных**")
+                for description in info_items:
+                    st.info(description, icon="ℹ️")
+
+            st.caption(
+                "Замечания относятся к исходной сводке. Демонстрационные наборы "
+                "истории производства и распределения дефектов помечены отдельно как синтетические."
+            )
 
 
 st.divider()

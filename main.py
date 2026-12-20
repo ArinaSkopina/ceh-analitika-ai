@@ -1,4 +1,5 @@
 import html
+import uuid
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -39,6 +40,26 @@ def fetch_endpoint(api_url, username, password, endpoint):
     )
     response.raise_for_status()
     return response.json()
+
+
+def ask_backend_assistant(message, session_id):
+    """Отправляет вопрос в LLM через FastAPI Backend."""
+    api_url, username, password = get_backend_settings()
+    response = requests.post(
+        f"{api_url}/assistant/chat",
+        json={"message": message, "session_id": session_id},
+        auth=(username, password) if password else None,
+        headers={"ngrok-skip-browser-warning": "true"},
+        timeout=(10, 240),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    answer = payload.get("answer")
+
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("Backend вернул пустой ответ ассистента.")
+
+    return answer
 
 
 def load_api_data():
@@ -291,12 +312,15 @@ st.markdown('<div class="chat-title">Чат с ассистентом</div>', un
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+if "assistant_session_id" not in st.session_state:
+    st.session_state.assistant_session_id = uuid.uuid4().hex
+
 chat_history = st.container(height=300, border=True)
 with chat_history:
     if not st.session_state.messages:
         st.markdown(
             "Здравствуйте! Я помогу проанализировать производственные показатели цеха. "
-            "Интерфейс чата готов, подключение языковой модели выполняется отдельно."
+            "Задайте вопрос о выпуске продукции, браке или оборудовании."
         )
     else:
         for message in st.session_state.messages:
@@ -306,16 +330,35 @@ with chat_history:
 
 def record_question(question):
     st.session_state.messages.append({"role": "user", "content": question})
-    st.session_state.messages.append(
-        {
-            "role": "assistant",
-            "content": (
-                "Вопрос принят, но языковая модель пока не подключена. "
-                "Сейчас дашборд уже получает производственные данные из Backend; "
-                "для ответа на вопросы нужен отдельный endpoint ассистента."
-            ),
-        }
-    )
+
+    try:
+        with st.spinner("Ассистент анализирует данные..."):
+            answer = ask_backend_assistant(
+                question,
+                st.session_state.assistant_session_id,
+            )
+    except requests.Timeout:
+        answer = (
+            "Запрос выполнялся слишком долго и был прерван по тайм-ауту. "
+            "Попробуйте отправить вопрос ещё раз."
+        )
+    except requests.HTTPError as exc:
+        status_code = exc.response.status_code if exc.response is not None else "неизвестен"
+        if status_code == 401:
+            answer = "Backend отклонил авторизацию. Проверьте BACKEND_USERNAME и BACKEND_PASSWORD в Streamlit Secrets."
+        elif status_code == 404:
+            answer = "Backend не нашёл endpoint /assistant/chat. Проверьте адрес Backend и его версию."
+        else:
+            answer = f"Backend вернул HTTP {status_code}. Проверьте работу FastAPI и ngrok."
+    except requests.RequestException as exc:
+        answer = (
+            "Не удалось подключиться к Backend. Проверьте, что FastAPI и ngrok запущены. "
+            f"Тип ошибки: {type(exc).__name__}."
+        )
+    except (ValueError, TypeError):
+        answer = "Backend вернул ответ в неожиданном формате. Проверьте endpoint /assistant/chat."
+
+    st.session_state.messages.append({"role": "assistant", "content": answer})
 
 
 with st.form("chat_form", clear_on_submit=True):

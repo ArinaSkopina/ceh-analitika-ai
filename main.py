@@ -6,9 +6,7 @@ import requests
 import streamlit as st
 
 
-# ------------------------------
 # Настройки страницы
-# ------------------------------
 st.set_page_config(
     page_title="ЦехАналитика AI",
     page_icon="🏭",
@@ -63,9 +61,6 @@ def load_api_data():
     return result, errors
 
 
-# ------------------------------
-# Стили: сохраняем фирменный вид исходного Frontend
-# ------------------------------
 st.markdown(
     """
     <style>
@@ -114,9 +109,7 @@ st.markdown(
 )
 
 
-# ------------------------------
 # Загрузка данных
-# ------------------------------
 st.title("Аналитика производственного цеха")
 st.caption("Данные поступают из FastAPI Backend. Демонстрационные наборы помечены отдельно.")
 st.divider()
@@ -135,9 +128,6 @@ defect_data = api_data.get("defects")
 equipment_data = api_data.get("equipment")
 
 
-# ------------------------------
-# Карточки, графики, таблица и выводы из Backend
-# ------------------------------
 if production_data:
     shifts = production_data.get("shifts", [])
     total_fact = production_data.get("total_actual_tons")
@@ -270,9 +260,7 @@ else:
     st.warning("Нет данных аналитики производства. Дашборд появится после восстановления связи с Backend.")
 
 
-# ------------------------------
 # Оборудование и качество исходных данных
-# ------------------------------
 if equipment_data:
     with st.expander("Состояние данных об оборудовании"):
         st.write(f"Доступное время в сутки: {equipment_data.get('available_hours_per_day', 'не указано')} ч")
@@ -297,9 +285,6 @@ if quality_data:
                     st.write(f"• {issue}")
 
 
-# ------------------------------
-# Чат: сохраняем интерфейс, не подменяем LLM демо-ответами
-# ------------------------------
 st.divider()
 st.markdown('<div class="chat-title">Чат с ассистентом</div>', unsafe_allow_html=True)
 

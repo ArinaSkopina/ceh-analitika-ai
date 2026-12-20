@@ -72,8 +72,8 @@ st.markdown(
     .stApp { background-color: var(--background-color); }
     header[data-testid="stHeader"] { background: transparent; }
     .block-container { padding-top: 2rem; padding-bottom: 2rem; }
-    [data-testid="stSidebar"] { background-color: var(--secondary-background-color); }
-    [data-testid="stSidebar"] * { color: var(--text-color); }
+    [data-testid="stSidebar"] { display: none; }
+    [data-testid="collapsedControl"] { display: none; }
     h1, h2, h3, h4 { color: var(--text-color); }
     .metric-card {
         background: var(--secondary-background-color);
@@ -112,23 +112,6 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-
-
-# ------------------------------
-# Боковое меню
-# ------------------------------
-with st.sidebar:
-    st.title("ЦехАналитика AI")
-    st.caption("BI-ассистент")
-    st.divider()
-    st.markdown("### 💬 Чат")
-    st.markdown("### 📊 Дашборд")
-    st.markdown("### 📄 Отчёты")
-    st.markdown("### ⚙️ Настройки")
-    st.divider()
-    if st.button("Обновить данные", use_container_width=True):
-        fetch_endpoint.clear()
-        st.rerun()
 
 
 # ------------------------------
